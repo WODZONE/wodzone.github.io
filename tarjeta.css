@@ -52,23 +52,5 @@
 .datos p { font: 500 5.4em/1.3 Barlow, sans-serif; }
 .datos b { display: block; font: 400 8.2em/1.25 Anton, Impact, sans-serif; }
 .sello { position: absolute; width: 62em; right: -13em; bottom: -6em; }
-/* Guia para guardarla en el inicio del iPhone */
-.guia { padding-bottom: 64px; }
-.guia h1 { font: 400 31px/1.12 Anton, Impact, sans-serif; text-align: center; overflow-wrap: anywhere; }
-.guia > p { text-align: center; color: #C9C5B8; margin: 6px auto 0; max-width: 320px; }
-.mini { display: block; width: 96px; margin: 0 auto 6px; }
-.guia nav { display: flex; justify-content: center; }
-.guia ol { list-style: none; padding: 0; margin: 14px 0 0; }
-.guia li { display: flex; gap: 14px; align-items: center; min-height: 68px; padding: 6px 0; margin: 0; border-top: 1px solid #ffffff24; }
-.guia li b { font-size: 21px; line-height: 1.2; }
-.guia li p { color: #C9C5B8; font-size: 17px; line-height: 1.25; }
-.tecla { flex: none; width: 54px; height: 54px; border-radius: 14px; background: #3A3A3F; display: grid; place-items: center; overflow: hidden; }
-.tecla img { width: 100%; }
-.tecla svg { width: 32px; fill: none; stroke: #fff; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.tecla svg.mas { fill: #fff; stroke: none; }
-.senal { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 8px); width: 52px; margin-left: -26px; pointer-events: none; animation: senala 1.1s infinite alternate ease-in-out; }
-.senal.esquina { left: auto; right: 20px; margin: 0; }
-.senal svg { display: block; fill: none; stroke: #FF3B2C; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 2px 5px #000); }
-@keyframes senala { from { transform: translateY(-14px); } }
-@media (prefers-reduced-motion: reduce) { .plastico { transition: none; } .tarjeta *, .senal { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .plastico { transition: none; } .tarjeta * { animation: none !important; } }
 .portada .garras { position: absolute; left: 0; top: 0; }

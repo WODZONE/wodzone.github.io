@@ -5,11 +5,10 @@ import { GARRAS, tarjeta } from './tarjeta.js'
 
 const $ = (i) => document.getElementById(i)
 const vista = $('vista'), menu = $('menu'), hoja = $('hoja')
-const IPHONE = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
-const APP = navigator.standalone === true || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches
 const MUESTRA = !!window.MUESTRA
-let ir = 'tarjeta', volteada = false, error = '', abierto = null, seguirAqui = MUESTRA
-let entrada = D.deCorreo() ? 'clave' : 'nueva'
+let ir = 'tarjeta', volteada = false, error = '', abierto = null
+// Con su liga personal crea su cuenta; sin ella, entra a la que ya tiene
+let entrada = D.deCorreo() ? 'clave' : D.alta || !D.hayNube ? 'nueva' : 'vieja'
 
 let apagar
 function avisar(t) {
@@ -27,26 +26,11 @@ const clave = (t, a) => `<label>${t}<input id="clave" type="password" autocomple
 const NOMBRE = '<label>Nombre<input id="nombre" autocomplete="name" maxlength="40" required></label><button type="button" class="claro" data-h="escanear">Escanear mi QR</button><label>Número de atleta<small>Se llena al escanear, o escríbelo: viene debajo de tu QR</small><input id="codigo" autocomplete="off" autocapitalize="characters" required></label>'
 const quienEs = () => D.alta ? `<div class="soy"><div><b>${x(D.alta.nombre)}</b><span>${x(D.alta.codigo)}</span></div><button type="button" class="chico" data-h="noSoyYo">No soy yo</button></div>` : NOMBRE
 const ENTRADAS = {
-  nueva: () => `<h1>${D.alta ? 'Tu tarjeta está lista' : 'Tu tarjeta y tus marcas'}</h1><form data-f="nueva">${quienEs()}${D.hayNube ? CORREO + clave('Crea una contraseña', 'new-password') : ''}${falla()}<button class="rojo">Crear mi tarjeta</button></form>${D.hayNube ? '<div class="centro"><button class="chico" data-h="entrada" data-k="vieja">Ya tengo cuenta</button></div>' : ''}`,
+  nueva: () => `<h1>${D.alta ? 'Tu tarjeta está lista' : 'Tu tarjeta y tus marcas'}</h1><form data-f="nueva">${quienEs()}${D.hayNube ? CORREO + clave('Crea una contraseña', 'new-password') : ''}${falla()}<button class="rojo">${D.hayNube ? 'Crear mi cuenta' : 'Crear mi tarjeta'}</button></form>${D.hayNube ? '<div class="centro"><button class="chico" data-h="entrada" data-k="vieja">Ya tengo cuenta</button></div>' : ''}`,
   vieja: () => `<h1>Entra a tu cuenta</h1><form data-f="vieja">${CORREO}${clave('Contraseña', 'current-password')}${falla()}<button class="rojo">Entrar</button></form><div class="centro"><button class="chico" data-h="entrada" data-k="nueva">Crear cuenta</button><button class="chico" data-h="entrada" data-k="olvido">Olvidé mi contraseña</button></div>`,
   olvido: () => `<h1>Cambia tu contraseña</h1><p class="gris" style="margin-top:6px">Te mandamos una liga a tu correo.</p><form data-f="olvido">${CORREO}${falla()}<button class="rojo">Mandar liga</button></form><div class="centro"><button class="chico" data-h="entrada" data-k="vieja">Volver</button></div>`,
   clave: () => `<h1>Escribe tu contraseña nueva</h1><form data-f="clave">${clave('Contraseña nueva', 'new-password')}${falla()}<button class="rojo">Guardar contraseña</button></form>`,
   completa: () => `<h1>Falta tu número</h1><form data-f="completa">${quienEs()}${falla()}<button class="rojo">Guardar</button></form><div class="centro"><button class="chico" data-h="salir">Usar otra cuenta</button></div>`,
-}
-
-// En iPhone la tarjeta del inicio no comparte datos con Safari: por eso se guarda antes de registrarse
-const DIBUJO = {
-  mas: '<circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/>',
-  compartir: '<path d="M12 15V3M8 6.500 12 2.700l4 3.800M8.500 9.500H6v11.800h12V9.500h-2.500"/>',
-  agregar: '<rect x="3.500" y="3.500" width="17" height="17" rx="4.500"/><path d="M12 8v8M8 12h8"/>',
-}
-function guia() {
-  const safari = !/CriOS|FxiOS|EdgiOS|GSA|Instagram|FBAN|FBAV/.test(navigator.userAgent)
-  const nuevo = safari && +(navigator.userAgent.match(/Version\/(\d+)/)?.[1] || 0) >= 26
-  const fila = (k, t, nota) => `<li><span class="tecla">${k === 'toro' ? '<img src="icono-180.png" alt="">' : `<svg viewBox="0 0 24 24" class="${k}" aria-hidden="true">${DIBUJO[k]}</svg>`}</span><div><b>${t}</b>${nota ? `<p>${nota}</p>` : ''}</div></li>`
-  return `<section class="guia"><img class="mini" src="toro.png" alt="WodZone CrossFit"><h1>Guárdala en tu inicio</h1><p>Una sola vez. Después la abres con un toque.</p>
-<ol>${nuevo ? fila('mas', 'Toca los tres puntos', 'Están abajo, a la derecha.') : ''}${fila('compartir', 'Toca Compartir', safari ? (nuevo ? '' : 'Está abajo, en medio.') : 'Si no lo ves, abre esta página en Safari.')}${fila('agregar', 'Toca Agregar a Inicio', 'Baja en la lista. Si no está, toca Ver más.')}${fila('toro', 'Toca Agregar y abre el toro', 'Ahí creas tu tarjeta.')}</ol>
-<nav><button class="chico" data-h="aqui">Seguir aquí en Safari</button></nav></section>${safari ? `<div class="senal ${nuevo ? 'esquina' : ''}" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v17M5 13.500 12 20.500l7-7"/></svg></div>` : ''}`
 }
 
 // --------------------------------------------------------------- pantallas
@@ -81,7 +65,6 @@ function pinta() {
   vista.className = menu.hidden ? 'sola' : ''
   const nota = MUESTRA ? '<p class="muestra">Vista de muestra, con una atleta inventada.</p>' : ''
   if (menu.hidden) {
-    if (!sesion && IPHONE && !APP && !seguirAqui) { vista.innerHTML = guia(); return }
     vista.innerHTML = `${portada()}<section class="entrar">${ENTRADAS[sesion && entrada !== 'clave' ? 'completa' : entrada]()}</section>`
     return
   }
@@ -119,8 +102,8 @@ function hojaPerfil() {
 const de = (i) => $(i).value.trim()
 const quien = () => D.alta || { nombre: de('nombre'), codigo: de('codigo') }
 const FORMA = {
-  nueva: async () => { await D.registrar({ ...quien(), correo: D.hayNube ? de('correo') : '', clave: D.hayNube ? $('clave').value : '' }); ir = 'tarjeta' },
-  completa: async () => { await D.completar(quien()); ir = 'tarjeta' },
+  nueva: async () => { await D.registrar({ ...quien(), correo: D.hayNube ? de('correo') : '', clave: D.hayNube ? $('clave').value : '' }); D.noSoyYo(); ir = 'tarjeta' },
+  completa: async () => { await D.completar(quien()); D.noSoyYo(); ir = 'tarjeta' },
   vieja: async () => { await D.entrar({ correo: de('correo'), clave: $('clave').value }); ir = 'tarjeta' },
   olvido: async () => { await D.olvide(de('correo')); entrada = 'vieja'; avisar('Revisa tu correo y abre la liga.') },
   clave: async () => { await D.cambiarClave($('clave').value); entrada = 'vieja'; avisar('Contraseña cambiada.') },
@@ -158,7 +141,6 @@ const HACER = {
     } catch (e) { if ($('mal')) { $('mal').textContent = e.message; hoja.querySelector('.mira').remove() } }
   },
   noSoyYo() { D.noSoyYo(); pinta() },
-  aqui: () => { seguirAqui = true; pinta() },
   voltear() {
     volteada = !volteada
     const c = vista.querySelector('.tarjeta')
@@ -177,7 +159,7 @@ const HACER = {
     hoja.innerHTML = `${cerrar(D.hayNube ? '¿Cerrar sesión?' : '¿Borrar todo?')}<p style="margin-top:8px">${!D.hayNube ? 'Se borran tu tarjeta y tus marcas de este celular. No se pueden recuperar.' : pierde ? 'Tienes cambios que aún no se suben. Conéctate a internet antes de salir o se pierden.' : 'Tu tarjeta y tus marcas siguen en tu cuenta.'}</p><button class="rojo" data-h="salir">${D.hayNube ? 'Cerrar sesión' : 'Sí, borrar'}</button>`
     hoja.showModal()
   },
-  salir() { D.salir(); entrada = 'nueva'; if (hoja.open) hoja.close(); pinta() },
+  salir() { D.salir(); entrada = D.hayNube ? 'vieja' : 'nueva'; if (hoja.open) hoja.close(); pinta() },
 }
 document.addEventListener('click', (ev) => {
   const b = ev.target.closest('[data-h]')
