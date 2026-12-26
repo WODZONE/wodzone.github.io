@@ -6,7 +6,7 @@ import { GARRAS, tarjeta } from './tarjeta.js'
 const $ = (i) => document.getElementById(i)
 const vista = $('vista'), menu = $('menu'), hoja = $('hoja')
 const MUESTRA = !!window.MUESTRA
-let ir = 'tarjeta', volteada = false, error = '', abierto = null
+let ir = 'tarjeta', volteada = false, error = '', abierto = null, conocido = ''
 // Con su liga personal crea su cuenta; sin ella, entra a la que ya tiene
 let entrada = D.deCorreo() ? 'clave' : D.alta || !D.hayNube ? 'nueva' : 'vieja'
 
@@ -27,7 +27,7 @@ const NOMBRE = '<label>Nombre<input id="nombre" autocomplete="name" maxlength="4
 const quienEs = () => D.alta ? `<div class="soy"><div><b>${x(D.alta.nombre)}</b><span>${x(D.alta.codigo)}</span></div><button type="button" class="chico" data-h="noSoyYo">No soy yo</button></div>` : NOMBRE
 const ENTRADAS = {
   nueva: () => `<h1>${D.alta ? 'Tu tarjeta está lista' : 'Tu tarjeta y tus marcas'}</h1><form data-f="nueva">${quienEs()}${D.hayNube ? CORREO + clave('Crea una contraseña', 'new-password') : ''}${falla()}<button class="rojo">${D.hayNube ? 'Crear mi cuenta' : 'Crear mi tarjeta'}</button></form>${D.hayNube ? '<div class="centro"><button class="chico" data-h="entrada" data-k="vieja">Ya tengo cuenta</button></div>' : ''}`,
-  vieja: () => `<h1>Entra a tu cuenta</h1><form data-f="vieja">${CORREO}${clave('Contraseña', 'current-password')}${falla()}<button class="rojo">Entrar</button></form><div class="centro"><button class="chico" data-h="entrada" data-k="nueva">Crear cuenta</button><button class="chico" data-h="entrada" data-k="olvido">Olvidé mi contraseña</button></div>`,
+  vieja: () => `<h1>${conocido ? `Hola, ${x(conocido)}` : 'Entra a tu cuenta'}</h1>${conocido ? '<p class="gris" style="margin-top:6px">Ya tienes cuenta. Entra y ahí sigue tu tarjeta.</p>' : ''}<form data-f="vieja">${CORREO}${clave('Contraseña', 'current-password')}${falla()}<button class="rojo">Entrar</button></form><div class="centro"><button class="chico" data-h="entrada" data-k="nueva">Crear cuenta</button><button class="chico" data-h="entrada" data-k="olvido">Olvidé mi contraseña</button></div>`,
   olvido: () => `<h1>Cambia tu contraseña</h1><p class="gris" style="margin-top:6px">Te mandamos una liga a tu correo.</p><form data-f="olvido">${CORREO}${falla()}<button class="rojo">Mandar liga</button></form><div class="centro"><button class="chico" data-h="entrada" data-k="vieja">Volver</button></div>`,
   clave: () => `<h1>Escribe tu contraseña nueva</h1><form data-f="clave">${clave('Contraseña nueva', 'new-password')}${falla()}<button class="rojo">Guardar contraseña</button></form>`,
   completa: () => `<h1>Falta tu número</h1><form data-f="completa">${quienEs()}${falla()}<button class="rojo">Guardar</button></form><div class="centro"><button class="chico" data-h="salir">Usar otra cuenta</button></div>`,
@@ -104,7 +104,7 @@ const quien = () => D.alta || { nombre: de('nombre'), codigo: de('codigo') }
 const FORMA = {
   nueva: async () => { await D.registrar({ ...quien(), correo: D.hayNube ? de('correo') : '', clave: D.hayNube ? $('clave').value : '' }); D.noSoyYo(); ir = 'tarjeta' },
   completa: async () => { await D.completar(quien()); D.noSoyYo(); ir = 'tarjeta' },
-  vieja: async () => { await D.entrar({ correo: de('correo'), clave: $('clave').value }); ir = 'tarjeta' },
+  vieja: async () => { await D.entrar({ correo: de('correo'), clave: $('clave').value }); D.noSoyYo(); ir = 'tarjeta' },
   olvido: async () => { await D.olvide(de('correo')); entrada = 'vieja'; avisar('Revisa tu correo y abre la liga.') },
   clave: async () => { await D.cambiarClave($('clave').value); entrada = 'vieja'; avisar('Contraseña cambiada.') },
   marca() {
@@ -188,3 +188,4 @@ addEventListener('online', poner)
 if (!MUESTRA) navigator.serviceWorker?.register('sw.js').catch(() => {})
 pinta()
 poner()
+D.yaTiene().then((si) => { if (si && entrada === 'nueva' && !D.datos().sesion) { conocido = D.alta.nombre.split(' ')[0]; entrada = 'vieja'; pinta() } })

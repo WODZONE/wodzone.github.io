@@ -52,6 +52,8 @@ async function llave() {
 const tabla = async (ruta, o = {}) => pedir('/rest/v1/' + ruta, { ...o, llave: await llave() })
 
 // ---------------------------------------------------------------- cuenta
+/** El de la liga ya se habia registrado? Sin internet no se sabe: se queda en crear cuenta. */
+export const yaTiene = async () => !!(hayNube && alta && !D.sesion && await pedir('/rest/v1/rpc/tiene_cuenta', { metodo: 'POST', cuerpo: { numero: alta.codigo } }).catch(() => false))
 export async function registrar({ correo, clave, nombre, codigo }) {
   const p = { nombre: limpio(nombre), codigo: leerCodigo(codigo) }
   if (hayNube && !D.sesion) {
