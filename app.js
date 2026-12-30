@@ -201,6 +201,7 @@ if (!MUESTRA && navigator.serviceWorker) {
   const habia = !!navigator.serviceWorker.controller
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (habia && !hoja.open && ![...document.querySelectorAll('main input')].some((i) => i.value)) location.reload() })
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((r) => r.update()).catch(() => {})
+  navigator.serviceWorker.ready.then((r) => r.active.postMessage('completa')).catch(() => {})
 }
 pinta()
 poner()
