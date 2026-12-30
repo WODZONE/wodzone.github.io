@@ -8,6 +8,8 @@ const VACIO = { sesion: null, perfil: null, marcas: [], pendientes: [] }
 let D = { ...VACIO }
 try { D = { ...VACIO, ...JSON.parse(localStorage.getItem('wz-atleta') || '{}') } } catch { /* celular sin memoria */ }
 export const datos = () => D
+// Pide al celular que no borre estos datos para hacer espacio
+if (D.perfil) navigator.storage?.persist?.().catch(() => {})
 function guardar() { try { localStorage.setItem('wz-atleta', JSON.stringify(D)) } catch { /* se queda en pantalla */ } }
 
 /** Nombre y numero de la liga personal: #alta=wod_zone101~Daniela%20R%C3%ADos */

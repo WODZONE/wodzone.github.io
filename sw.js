@@ -1,5 +1,5 @@
 // Guarda la pagina en el celular: abre al instante y tambien sin internet. Lo nuevo se ve a la siguiente vez.
-const CAJA = 'atletas-6'
+const CAJA = 'atletas-7'
 const COSAS = ['./', 'estilo.css', 'tarjeta.css', 'app.js', 'datos.js', 'piezas.js', 'tarjeta.js', 'camara.js', 'lector.js', 'config.js', 'qr.js', 'manifest.json', 'toro.png', 't-cuerpo.webp', 't-aro.webp', 't-arriba.webp', 't-abajo.webp', 't-ojos.webp', 'icono-180.png', 'icono-192.png', 'anton.woff2', 'bc500.woff2', 'bc700.woff2']
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CAJA).then((c) => c.addAll(COSAS)).then(() => self.skipWaiting())))
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys()
