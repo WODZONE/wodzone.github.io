@@ -1,10 +1,10 @@
 // Guarda la pagina en el celular: abre al instante y tambien sin internet.
 // Cada version va completa en su propia caja; al publicar cambios hay que subir el numero.
-const CAJA = 'atletas-12'
+const CAJA = 'atletas-13'
 // Lo indispensable, poco peso: con esto ya entra la version nueva aunque la senal este mala
-const COSAS = ['./', 'estilo.css', 'tarjeta.css', 'app.js', 'datos.js', 'piezas.js', 'tarjeta.js', 'camara.js', 'config.js', 'qr.js', 'manifest.json']
+const COSAS = ['./', 'estilo.css', 'tarjeta.css', 'app.js', 'datos.js', 'piezas.js', 'tarjeta.js', 'camara.js', 'config.js', 'qr.js', 'manifest.json', 'logotipo.webp', 'grabado.webp']
 // Lo pesado casi nunca cambia: se pasa de la caja anterior y lo que falte se baja aparte
-const GRANDES = ['lector.js', 'toro.png', 't-cuerpo.webp', 't-aro.webp', 't-arriba.webp', 't-abajo.webp', 't-ojos.webp', 'icono-180.png', 'icono-192.png', 'anton.woff2', 'bc500.woff2', 'bc700.woff2']
+const GRANDES = ['lector.js', 'icono-180.png', 'icono-192.png', 'anton.woff2', 'bc500.woff2', 'bc700.woff2']
 self.addEventListener('install', (e) => e.waitUntil((async () => {
   const c = await caches.open(CAJA)
   await c.addAll(COSAS.map((u) => new Request(u, { cache: 'reload' })))
