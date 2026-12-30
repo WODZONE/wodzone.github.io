@@ -6,7 +6,7 @@ import { GARRAS, tarjeta } from './tarjeta.js'
 const $ = (i) => document.getElementById(i)
 const vista = $('vista'), menu = $('menu'), hoja = $('hoja')
 const MUESTRA = !!window.MUESTRA
-let ir = 'tarjeta', volteada = false, error = '', abierto = null, conocido = ''
+let ir = 'tarjeta', volteada = false, error = '', abierto = null, conocido = '', mandado = ''
 // Con su liga personal crea su cuenta; sin ella, entra a la que ya tiene
 let entrada = D.alta || !D.hayNube ? 'nueva' : 'vieja'
 
@@ -28,7 +28,9 @@ const quienEs = () => D.alta ? `<div class="soy"><div><b>${x(D.alta.nombre)}</b>
 const ENTRADAS = {
   nueva: () => `<h1>${D.alta ? 'Tu tarjeta está lista' : 'Tu tarjeta y tus marcas'}</h1><form data-f="nueva">${quienEs()}${D.hayNube ? CORREO + clave('Crea una contraseña', 'new-password') : ''}${falla()}<button class="rojo">${D.hayNube ? 'Crear mi cuenta' : 'Crear mi tarjeta'}</button></form>${D.hayNube ? '<div class="centro"><button class="chico" data-h="entrada" data-k="vieja">Ya tengo cuenta</button></div>' : ''}`,
   vieja: () => `<h1>${conocido ? `Hola, ${x(conocido)}` : 'Entra a tu cuenta'}</h1>${conocido ? '<p class="gris" style="margin-top:6px">Ya tienes cuenta. Entra y ahí sigue tu tarjeta.</p>' : ''}<form data-f="vieja">${CORREO}${clave('Contraseña', 'current-password')}${falla()}<button class="rojo">Entrar</button></form><div class="centro"><button class="chico" data-h="entrada" data-k="nueva">Crear cuenta</button><button class="chico" data-h="entrada" data-k="olvido">Olvidé mi contraseña</button></div>`,
-  olvido: () => `<h1>Cambia tu contraseña</h1><p class="gris" style="margin-top:6px">Pídele a tu coach tu código de 6 números. Sirve por un día.</p><form data-f="olvido">${CORREO}<label>Código<input id="numeros" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>${clave('Contraseña nueva', 'new-password')}${falla()}<button class="rojo">Cambiar contraseña</button></form><div class="centro"><button class="chico" data-h="entrada" data-k="vieja">Volver</button></div>`,
+  olvido: () => `<h1>Olvidé mi contraseña</h1>${D.hayCorreo && !mandado
+    ? `<p class="gris" style="margin-top:6px">Te mandamos un código a tu correo para poner una nueva.</p><form data-f="codigo">${CORREO}${falla()}<button class="rojo">Mandarme el código</button></form><div class="centro"><button class="chico" data-h="tengoCodigo">Ya tengo un código</button><button class="chico" data-h="entrada" data-k="vieja">Volver</button></div>`
+    : `<p class="gris" style="margin-top:6px">${mandado && mandado !== true ? `Si ${x(mandado)} tiene cuenta, el código llega en un minuto. Revisa también en spam.` : 'Pídele a tu coach tu código de 6 números. Sirve por un día.'}</p><form data-f="olvido">${CORREO}<label>Código<input id="numeros" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>${clave('Contraseña nueva', 'new-password')}${falla()}<button class="rojo">Cambiar contraseña</button></form><div class="centro">${D.hayCorreo ? '<button class="chico" data-h="otroCodigo">Mandar otro código</button>' : ''}<button class="chico" data-h="entrada" data-k="vieja">Volver</button></div>`}`,
 }
 
 // --------------------------------------------------------------- pantallas
@@ -51,7 +53,7 @@ ${GRUPOS.map(([g, , l]) => `<h2 class="grupo">${g}</h2>${[...l].sort((p, q) => d
   },
   perfil(a) {
     const r = (t, v) => `<div class="renglon"><span class="gris">${t}</span><b>${v ? x(v) : '<span class="gris">Sin anotar</span>'}</b></div>`
-    return `<h1 class="titulo">${x(a.nombre)}</h1><div style="margin-top:10px">${r('Número', a.codigo)}${r('Día de pago', a.dia_pago && `Día ${a.dia_pago}`)}${r('Clase', a.clase)}${r('Cumpleaños', a.cumple && fecha(a.cumple))}${r('Talla de playera', a.talla)}${r('Contacto de emergencia', [a.contacto_nombre, a.contacto_tel].filter(Boolean).join(', '))}</div>
+    return `<h1 class="titulo">${x(a.nombre)}</h1><div style="margin-top:10px">${r('Número', a.codigo)}${a.correo ? r('Correo', a.correo) : ''}${r('Día de pago', a.dia_pago && `Día ${a.dia_pago}`)}${r('Clase', a.clase)}${r('Cumpleaños', a.cumple && fecha(a.cumple))}${r('Talla de playera', a.talla)}${r('Contacto de emergencia', [a.contacto_nombre, a.contacto_tel].filter(Boolean).join(', '))}</div>
 <button class="rojo" data-h="editar">Editar mis datos</button>
 <p class="gris" style="margin-top:18px;font-size:17px">${D.hayNube ? 'Tus datos se guardan en tu cuenta. Solo tú los ves en esta página, y el box puede consultarlos.' : 'Tus datos están guardados solo en este celular.'}</p>
 <div class="centro"><button class="chico" data-h="preguntarSalir">${D.hayNube ? 'Cerrar sesión' : 'Borrar de este celular'}</button></div>`
@@ -106,8 +108,9 @@ function hojaPerfil() {
 const de = (i) => $(i).value.trim()
 const quien = () => D.alta || { nombre: de('nombre'), codigo: de('codigo') }
 const FORMA = {
-  nueva: async () => { await D.registrar({ ...quien(), correo: D.hayNube ? de('correo') : '', clave: D.hayNube ? $('clave').value : '' }); D.noSoyYo(); ir = 'tarjeta' },
+  nueva: async () => { const c = D.hayNube ? de('correo') : ''; await D.registrar({ ...quien(), correo: D.hayNube ? de('correo') : '', clave: D.hayNube ? $('clave').value : '' }); D.noSoyYo(); ir = 'tarjeta'; if (c) avisar(`Cuenta creada con ${c}.`) },
   vieja: async () => { await D.entrar({ correo: de('correo'), clave: $('clave').value }); D.noSoyYo(); ir = 'tarjeta' },
+  codigo: async () => { const c = de('correo'); await D.pedirCodigo(c); mandado = c },
   olvido: async () => { await D.cambiarClave({ correo: de('correo'), numeros: de('numeros'), clave: $('clave').value }); D.noSoyYo(); entrada = 'vieja'; ir = 'tarjeta'; avisar('Contraseña cambiada.') },
   otra: async () => { await D.entrar({ correo: D.datos().sesion.correo, clave: $('clave').value }); hoja.close(); avisar('Listo, todo guardado.') },
   marca() {
@@ -128,7 +131,9 @@ const FORMA = {
 }
 const HACER = {
   ir: ({ k }) => { ir = k; volteada = false; pinta(); scrollTo(0, 0) },
-  entrada: ({ k }) => { entrada = k; pinta() },
+  entrada: ({ k }) => { entrada = k; mandado = ''; pinta() },
+  tengoCodigo: () => { mandado = true; pinta() },
+  otroCodigo: () => { mandado = ''; pinta() },
   async escanear() {
     hoja.innerHTML = `${cerrar('Escanea tu QR')}<p class="gris">Apunta la cámara al QR que usas en el box.</p><div class="mira"><video playsinline muted></video></div><p id="mal" class="mal" role="alert"></p>`
     hoja.showModal()
@@ -179,6 +184,7 @@ document.addEventListener('submit', async (ev) => {
   if (f.dataset.f === 'marca' && error) hojaMarca(abierto)
   else if (f.dataset.f === 'otra' && error) hojaOtra()
   else pinta()
+  if (f.dataset.f === 'codigo' && !error) $('correo').value = mandado
   if (error) for (const [i, v] of escrito) if ($(i)) $(i).value = v
 })
 
@@ -190,7 +196,12 @@ const poner = async () => {
 }
 document.addEventListener('visibilitychange', poner)
 addEventListener('online', poner)
-if (!MUESTRA) navigator.serviceWorker?.register('sw.js').catch(() => {})
+// Cuando llega una version nueva se aplica en ese momento, si no esta escribiendo algo
+if (!MUESTRA && navigator.serviceWorker) {
+  const habia = !!navigator.serviceWorker.controller
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (habia && !hoja.open && ![...document.querySelectorAll('main input')].some((i) => i.value)) location.reload() })
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((r) => r.update()).catch(() => {})
+}
 pinta()
 poner()
 D.yaTiene().then((si) => { if (si && entrada === 'nueva' && !D.datos().sesion) { conocido = D.alta.nombre.split(' ')[0]; entrada = 'vieja'; pinta() } })

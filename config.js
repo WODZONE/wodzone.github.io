@@ -3,4 +3,5 @@
 export const NUBE = {
   url: 'https://ep-cool-shadow-bm1h7ici.apirest.c-18.us-east-1.aws.neon.tech/neondb/rest/v1',
   auth: 'https://ep-cool-shadow-bm1h7ici.neonauth.c-18.us-east-1.aws.neon.tech/neondb/auth',
+  correo: '',      // el programa de Google que manda los codigos (termina en /exec)
 }

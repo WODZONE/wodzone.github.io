@@ -3,6 +3,8 @@
 import { NUBE } from './config.js'
 import { leerCodigo } from './piezas.js'
 
+/** Hay programa de correo: el atleta pide su codigo solo. Si no, se lo da su coach. */
+export const hayCorreo = !!NUBE.correo
 export const hayNube = !!(NUBE.url && NUBE.auth)
 const VACIO = { sesion: null, perfil: null, marcas: [], pendientes: [] }
 let D = { ...VACIO }
@@ -78,12 +80,21 @@ function poner(d) {
 }
 export async function registrar({ correo, clave, nombre, codigo }) {
   const p = { nombre: limpio(nombre), codigo: leerCodigo(codigo) }
+  if (hayNube) revisarCorreo(correo)
   if (hayNube) abrir(correo, await pedir('crear_cuenta', { correo, clave, ...p }))
   else { D.perfil = { unidad: 'lb', ...p }; guardar() }
   await sincronizar()
 }
 export async function entrar({ correo, clave }) { abrir(correo, await pedir('entrar', { correo, clave })); await sincronizar() }
-/** El codigo de 6 numeros se lo da su coach desde el POS. */
+/** Google no deja leer la respuesta desde otra pagina: si salio, salio. */
+export const pedirCodigo = (correo) => ir(NUBE.correo, { method: 'POST', mode: 'no-cors', body: JSON.stringify({ correo }) })
+/** Dedazos comunes: con el correo mal escrito no podria recuperar su cuenta. */
+export function revisarCorreo(correo) {
+  const [, d] = correo.trim().toLowerCase().split('@')
+  const bien = { 'gmial.com': 'gmail.com', 'gmai.com': 'gmail.com', 'gmal.com': 'gmail.com', 'gamil.com': 'gmail.com', 'gmail.co': 'gmail.com', 'gmail.con': 'gmail.com', 'gmail.com.mx': 'gmail.com', 'hotmial.com': 'hotmail.com', 'hotmal.com': 'hotmail.com', 'hotmail.co': 'hotmail.com', 'hotmail.con': 'hotmail.com', 'outlok.com': 'outlook.com', 'outlook.con': 'outlook.com', 'iclod.com': 'icloud.com', 'icloud.con': 'icloud.com' }[d]
+  if (bien) throw Error(`Revisa tu correo: ¿quisiste poner @${bien}?`)
+}
+/** El codigo de 6 numeros llega a su correo, o se lo da su coach desde el POS. */
 export async function cambiarClave({ correo, numeros, clave }) { abrir(correo, await pedir('cambiar_clave', { correo, numeros, clave })); await sincronizar() }
 export function salir() {
   if (hayNube && D.sesion) mia('salir').catch(() => {})
