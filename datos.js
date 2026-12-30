@@ -14,7 +14,13 @@ function guardar() { try { localStorage.setItem('wz-atleta', JSON.stringify(D)) 
 export let alta = null
 const liga = location.hash.match(/^#alta=([^~]+)~(.+)$/)
 if (liga && !D.perfil) try { alta = { codigo: leerCodigo(decodeURIComponent(liga[1])), nombre: limpio(decodeURIComponent(liga[2])) } } catch { /* liga incompleta: se registra a mano */ }
-export const noSoyYo = () => { alta = null; history.replaceState(null, '', location.pathname) }
+// Se registro cuando aun no habia cuentas: su tarjeta y sus marcas pasan a la cuenta que cree
+if (hayNube && D.perfil && !D.sesion) {
+  alta = { codigo: D.perfil.codigo, nombre: D.perfil.nombre }
+  D.perfil = null
+  D.pendientes = D.marcas.map((d) => ({ que: 'marca', d }))
+}
+export const noSoyYo = () => { if (hayNube && !D.sesion) D = { ...VACIO }; alta = null; history.replaceState(null, '', location.pathname) }
 
 // ------------------------------------------------------------------ nube
 class SinRed extends Error {}
@@ -69,6 +75,7 @@ export async function completar({ nombre, codigo }) {
   if (hayNube) [D.perfil] = await tabla('atletas', { metodo: 'POST', cuerpo: { id: D.sesion.id, ...p }, prefiere: 'return=representation' })
   else D.perfil = { unidad: 'lb', ...p }
   guardar()
+  await sincronizar()
 }
 function limpio(nombre) {
   nombre = String(nombre).trim().replace(/\s+/g, ' ').slice(0, 40)
@@ -77,6 +84,7 @@ function limpio(nombre) {
 }
 export async function entrar({ correo, clave }) {
   abrir(await pedir('/auth/v1/token?grant_type=password', { metodo: 'POST', cuerpo: { email: correo.trim(), password: clave } }))
+  if (D.pendientes.length) await sincronizar()
   await traer()
 }
 export const olvide = (correo) => pedir(`/auth/v1/recover?redirect_to=${encodeURIComponent(location.href.split(/[?#]/)[0])}`, { metodo: 'POST', cuerpo: { email: correo.trim() } })
