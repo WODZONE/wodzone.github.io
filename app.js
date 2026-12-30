@@ -8,7 +8,7 @@ const vista = $('vista'), menu = $('menu'), hoja = $('hoja')
 const MUESTRA = !!window.MUESTRA
 let ir = 'tarjeta', volteada = false, error = '', abierto = null, conocido = ''
 // Con su liga personal crea su cuenta; sin ella, entra a la que ya tiene
-let entrada = D.deCorreo() ? 'clave' : D.alta || !D.hayNube ? 'nueva' : 'vieja'
+let entrada = D.alta || !D.hayNube ? 'nueva' : 'vieja'
 
 let apagar
 function avisar(t) {
@@ -28,9 +28,7 @@ const quienEs = () => D.alta ? `<div class="soy"><div><b>${x(D.alta.nombre)}</b>
 const ENTRADAS = {
   nueva: () => `<h1>${D.alta ? 'Tu tarjeta está lista' : 'Tu tarjeta y tus marcas'}</h1><form data-f="nueva">${quienEs()}${D.hayNube ? CORREO + clave('Crea una contraseña', 'new-password') : ''}${falla()}<button class="rojo">${D.hayNube ? 'Crear mi cuenta' : 'Crear mi tarjeta'}</button></form>${D.hayNube ? '<div class="centro"><button class="chico" data-h="entrada" data-k="vieja">Ya tengo cuenta</button></div>' : ''}`,
   vieja: () => `<h1>${conocido ? `Hola, ${x(conocido)}` : 'Entra a tu cuenta'}</h1>${conocido ? '<p class="gris" style="margin-top:6px">Ya tienes cuenta. Entra y ahí sigue tu tarjeta.</p>' : ''}<form data-f="vieja">${CORREO}${clave('Contraseña', 'current-password')}${falla()}<button class="rojo">Entrar</button></form><div class="centro"><button class="chico" data-h="entrada" data-k="nueva">Crear cuenta</button><button class="chico" data-h="entrada" data-k="olvido">Olvidé mi contraseña</button></div>`,
-  olvido: () => `<h1>Cambia tu contraseña</h1><p class="gris" style="margin-top:6px">Te mandamos una liga a tu correo.</p><form data-f="olvido">${CORREO}${falla()}<button class="rojo">Mandar liga</button></form><div class="centro"><button class="chico" data-h="entrada" data-k="vieja">Volver</button></div>`,
-  clave: () => `<h1>Escribe tu contraseña nueva</h1><form data-f="clave">${clave('Contraseña nueva', 'new-password')}${falla()}<button class="rojo">Guardar contraseña</button></form>`,
-  completa: () => `<h1>Falta tu número</h1><form data-f="completa">${quienEs()}${falla()}<button class="rojo">Guardar</button></form><div class="centro"><button class="chico" data-h="salir">Usar otra cuenta</button></div>`,
+  olvido: () => `<h1>Cambia tu contraseña</h1><p class="gris" style="margin-top:6px">Pídele a tu coach tu código de 6 números. Sirve por un día.</p><form data-f="olvido">${CORREO}<label>Código<input id="numeros" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>${clave('Contraseña nueva', 'new-password')}${falla()}<button class="rojo">Cambiar contraseña</button></form><div class="centro"><button class="chico" data-h="entrada" data-k="vieja">Volver</button></div>`,
 }
 
 // --------------------------------------------------------------- pantallas
@@ -60,15 +58,17 @@ ${GRUPOS.map(([g, , l]) => `<h2 class="grupo">${g}</h2>${[...l].sort((p, q) => d
   },
 }
 function pinta() {
-  const { perfil, sesion } = D.datos()
-  menu.hidden = !perfil || entrada === 'clave'
+  const { perfil } = D.datos()
+  menu.hidden = !perfil
   vista.className = menu.hidden ? 'sola' : ''
   const nota = MUESTRA ? '<p class="muestra">Vista de muestra, con una atleta inventada.</p>' : ''
   if (menu.hidden) {
-    vista.innerHTML = `${portada()}<section class="entrar">${ENTRADAS[sesion && entrada !== 'clave' ? 'completa' : entrada]()}</section>`
+    vista.innerHTML = `${portada()}<section class="entrar">${ENTRADAS[entrada]()}</section>`
     return
   }
-  vista.innerHTML = ir === 'tarjeta' ? PANTALLA.tarjeta(perfil) + (MUESTRA ? '<p class="gris" style="text-align:center;font-size:16px">Atleta inventada</p>' : '') : nota + PANTALLA[ir](perfil)
+  // La tarjeta sigue abriendo aunque la sesion se haya cerrado; solo pide la contrasena para seguir guardando
+  const cerrada = D.datos().sesion?.vencida ? '<button class="muestra" data-h="entrarOtra" style="display:block;width:100%">Tu sesión se cerró. Toca aquí para seguir guardando.</button>' : ''
+  vista.innerHTML = cerrada + (ir === 'tarjeta' ? PANTALLA.tarjeta(perfil) + (MUESTRA ? '<p class="gris" style="text-align:center;font-size:16px">Atleta inventada</p>' : '') : nota + PANTALLA[ir](perfil))
   menu.innerHTML = Object.entries(MENU).map(([k, [t, d]]) => `<button data-h="ir" data-k="${k}" ${ir === k ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>${t}</button>`).join('')
 }
 
@@ -91,6 +91,10 @@ ${r && t === 'peso' ? `<div class="pct" aria-label="Tus porcentajes">${[50, 55, 
 ${l.length ? `<h3 class="grupo">Historial</h3>${[...l].reverse().map((k) => `<div class="renglon"><span>${fecha(k.fecha)}</span><span><b>${valor(k, u).join(' ')}</b><button class="chico" style="padding-right:0" data-h="quitar" data-id="${k.id}" aria-label="Borrar la marca del ${fecha(k.fecha)}">Borrar</button></span></div>`).join('')}` : ''}`
   if (!hoja.open) hoja.showModal()
 }
+function hojaOtra() {
+  hoja.innerHTML = `${cerrar('Entra otra vez')}<form data-f="otra"><p class="gris">${x(D.datos().sesion.correo)}</p>${clave('Contraseña', 'current-password')}${falla()}<button class="rojo">Entrar</button></form>`
+  if (!hoja.open) hoja.showModal()
+}
 function hojaPerfil() {
   const a = D.datos().perfil, c = (id, t, extra = '') => `<label>${t}<input id="${id}" value="${x(a[id])}" ${extra}></label>`
   const elige = (id, t, l) => `<label>${t}<select id="${id}"><option value="">Elige</option>${l.map((o) => `<option ${a[id] === o ? 'selected' : ''}>${o}</option>`).join('')}</select></label>`
@@ -103,10 +107,9 @@ const de = (i) => $(i).value.trim()
 const quien = () => D.alta || { nombre: de('nombre'), codigo: de('codigo') }
 const FORMA = {
   nueva: async () => { await D.registrar({ ...quien(), correo: D.hayNube ? de('correo') : '', clave: D.hayNube ? $('clave').value : '' }); D.noSoyYo(); ir = 'tarjeta' },
-  completa: async () => { await D.completar(quien()); D.noSoyYo(); ir = 'tarjeta' },
   vieja: async () => { await D.entrar({ correo: de('correo'), clave: $('clave').value }); D.noSoyYo(); ir = 'tarjeta' },
-  olvido: async () => { await D.olvide(de('correo')); entrada = 'vieja'; avisar('Revisa tu correo y abre la liga.') },
-  clave: async () => { await D.cambiarClave($('clave').value); entrada = 'vieja'; avisar('Contraseña cambiada.') },
+  olvido: async () => { await D.cambiarClave({ correo: de('correo'), numeros: de('numeros'), clave: $('clave').value }); D.noSoyYo(); entrada = 'vieja'; ir = 'tarjeta'; avisar('Contraseña cambiada.') },
+  otra: async () => { await D.entrar({ correo: D.datos().sesion.correo, clave: $('clave').value }); hoja.close(); avisar('Listo, todo guardado.') },
   marca() {
     const t = TIPO[abierto], n = t === 'tiempo' ? +de('min') * 60 + +de('seg') : t === 'peso' ? aLibras(+de('valor'), D.datos().perfil.unidad) : +de('valor')
     if (!(n > 0)) throw Error('Escribe tu marca.')
@@ -153,6 +156,7 @@ const HACER = {
   abrir: ({ m }) => hojaMarca(m),
   quitar: ({ id }) => { D.quitarMarca(id); hojaMarca(abierto); pinta() },
   editar: hojaPerfil,
+  entrarOtra: () => hojaOtra(),
   cerrar: () => hoja.close(),
   preguntarSalir() {
     const pierde = !D.hayNube || D.datos().pendientes.length
@@ -173,6 +177,7 @@ document.addEventListener('submit', async (ev) => {
   try { await FORMA[f.dataset.f]() } catch (e) { error = e.message }
   b.disabled = false
   if (f.dataset.f === 'marca' && error) hojaMarca(abierto)
+  else if (f.dataset.f === 'otra' && error) hojaOtra()
   else pinta()
   if (error) for (const [i, v] of escrito) if ($(i)) $(i).value = v
 })

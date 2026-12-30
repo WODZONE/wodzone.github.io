@@ -3,7 +3,7 @@
 import { NUBE } from './config.js'
 import { leerCodigo } from './piezas.js'
 
-export const hayNube = !!(NUBE.url && NUBE.llave)
+export const hayNube = !!(NUBE.url && NUBE.auth)
 const VACIO = { sesion: null, perfil: null, marcas: [], pendientes: [] }
 let D = { ...VACIO }
 try { D = { ...VACIO, ...JSON.parse(localStorage.getItem('wz-atleta') || '{}') } } catch { /* celular sin memoria */ }
@@ -27,118 +27,100 @@ export const noSoyYo = () => { if (hayNube && !D.sesion) D = { ...VACIO }; alta 
 // ------------------------------------------------------------------ nube
 class SinRed extends Error {}
 const DICE = {
-  invalid_credentials: 'El correo o la contraseña no coinciden.', user_already_exists: 'Ese correo ya tiene cuenta. Toca «Ya tengo cuenta».',
-  email_exists: 'Ese correo ya tiene cuenta. Toca «Ya tengo cuenta».', weak_password: 'Usa una contraseña de 8 letras o números, o más.',
-  email_address_invalid: 'Revisa tu correo.', validation_failed: 'Revisa tu correo.', over_email_send_rate_limit: 'Se mandaron muchos correos. Intenta en una hora.',
-  over_request_rate_limit: 'Muchos intentos seguidos. Espera unos minutos.', same_password: 'Esa es la contraseña que ya tenías.',
-  23505: 'Ese número ya lo registró otra persona. Avísale a tu coach.',
+  no_coincide: 'El correo o la contraseña no coinciden.', correo_usado: 'Ese correo ya tiene cuenta. Toca «Ya tengo cuenta».', correo_mal: 'Revisa tu correo.',
+  numero_usado: 'Ese número ya tiene cuenta. Toca «Ya tengo cuenta» o avísale a tu coach.', clave_corta: 'Usa una contraseña de 8 letras o números, o más.',
+  espera: 'Muchos intentos seguidos. Espera 15 minutos.', codigo_mal: 'El código no coincide. Pídele uno nuevo a tu coach.', codigo_gastado: 'Ese código ya no sirve. Pídele otro a tu coach.',
+  sesion: 'Tu sesión se cerró. Entra otra vez.', datos: 'Revisa tus datos.',
 }
-async function pedir(ruta, { metodo = 'GET', cuerpo, llave, prefiere } = {}) {
-  let r
-  try {
-    r = await fetch(NUBE.url + ruta, {
-      method: metodo, body: cuerpo && JSON.stringify(cuerpo),
-      headers: { apikey: NUBE.llave, 'Content-Type': 'application/json', ...(llave && { Authorization: `Bearer ${llave}` }), ...(prefiere && { Prefer: prefiere }) },
-    })
-  } catch { throw new SinRed('No hay internet. Intenta otra vez.') }
-  const t = await r.text(), d = t ? JSON.parse(t) : null
-  if (r.ok) return d
-  if (r.status >= 500) throw new SinRed('El servicio no contesta. Intenta en unos minutos.')
-  const e = Error(DICE[d?.error_code || d?.code] || 'No se pudo. Intenta otra vez.')
-  e.estado = r.status
-  throw e
+const TARDA = 'El servicio no contesta. Intenta en unos minutos.'
+async function ir(url, o) {
+  try { return await fetch(url, { credentials: 'omit', signal: AbortSignal.timeout?.(20000), ...o }) } catch { throw new SinRed('No hay internet. Intenta otra vez.') }
 }
-const abrir = (s) => { D.sesion = { llave: s.access_token, renueva: s.refresh_token, vence: Date.now() + s.expires_in * 1000 - 60000, id: s.user.id, correo: s.user.email }; guardar() }
-let renovando
-async function llave() {
-  if (Date.now() < D.sesion.vence) return D.sesion.llave
-  renovando ||= pedir('/auth/v1/token?grant_type=refresh_token', { metodo: 'POST', cuerpo: { refresh_token: D.sesion.renueva } })
-    .then(abrir).finally(() => { renovando = null })
-  await renovando
-  return D.sesion.llave
+/** Pase de visitante, dura como una hora. No es la cuenta del atleta: solo deja llamar a las funciones. */
+let pase = null, pidiendo
+async function visitante(otro) {
+  if (!otro && pase && Date.now() < pase.vence) return pase.token
+  pidiendo ||= ir(NUBE.auth + '/token/anonymous').then(async (r) => {
+    if (!r.ok) throw new SinRed(TARDA)
+    const d = await r.json()
+    pase = { token: d.token, vence: Math.min(d.expires_at > 1e9 ? d.expires_at * 1000 : Infinity, Date.now() + 36e5) - 60000 }
+  }).finally(() => { pidiendo = null })
+  await pidiendo
+  return pase.token
 }
-const tabla = async (ruta, o = {}) => pedir('/rest/v1/' + ruta, { ...o, llave: await llave() })
+async function pedir(funcion, datos) {
+  for (let vez = 0; ; vez++) {
+    const r = await ir(`${NUBE.url}/rpc/${funcion}`, { method: 'POST', body: JSON.stringify(datos), headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await visitante(vez)}` } })
+    if (r.ok) {
+      const d = await r.json()
+      if (!d?.error) return d
+      throw Object.assign(Error(DICE[d.error] || 'No se pudo. Intenta otra vez.'), { clase: d.error })
+    }
+    if (r.status >= 500 || vez) throw new SinRed(TARDA)      // 400 o 401: el pase caduco, se pide otro y se repite una vez
+  }
+}
+const mia = (funcion, datos) => pedir(funcion, { llave: D.sesion.llave, ...datos })
 
 // ---------------------------------------------------------------- cuenta
 /** El de la liga ya se habia registrado? Sin internet no se sabe: se queda en crear cuenta. */
-export const yaTiene = async () => !!(hayNube && alta && !D.sesion && await pedir('/rest/v1/rpc/tiene_cuenta', { metodo: 'POST', cuerpo: { numero: alta.codigo } }).catch(() => false))
+export const yaTiene = async () => !!(hayNube && alta && !D.sesion && await pedir('tiene_cuenta', { numero: alta.codigo }).catch(() => false))
+function abrir(correo, d) {
+  D.sesion = { llave: d.llave, correo: correo.trim() }
+  poner(d)
+}
+/** Lo de la cuenta manda, menos lo que este celular aun no sube. */
+function poner(d) {
+  D.perfil = d.perfil
+  const quitadas = new Set(D.pendientes.filter((p) => p.que === 'quitar').map((p) => p.id)), nuevas = D.pendientes.filter((p) => p.que === 'marca').map((p) => p.d)
+  D.marcas = [...d.marcas.map((m) => ({ ...m, valor: +m.valor })).filter((m) => !nuevas.some((n) => n.id === m.id)), ...nuevas].filter((m) => !quitadas.has(m.id))
+  for (const p of D.pendientes) if (p.que === 'perfil') Object.assign(D.perfil, p.d)
+  guardar()
+}
 export async function registrar({ correo, clave, nombre, codigo }) {
   const p = { nombre: limpio(nombre), codigo: leerCodigo(codigo) }
-  if (hayNube && !D.sesion) {
-    const s = await pedir('/auth/v1/signup', { metodo: 'POST', cuerpo: { email: correo.trim(), password: clave } })
-    if (!s.access_token) throw Error('Revisa tu correo y confirma tu cuenta. Luego toca «Ya tengo cuenta».')
-    abrir(s)
-  }
-  await completar(p)
-}
-/** Nombre y numero. Aparte de la cuenta, por si el numero ya estaba tomado. */
-export async function completar({ nombre, codigo }) {
-  const p = { nombre: limpio(nombre), codigo: leerCodigo(codigo) }
-  if (hayNube) [D.perfil] = await tabla('atletas', { metodo: 'POST', cuerpo: { id: D.sesion.id, ...p }, prefiere: 'return=representation' })
-  else D.perfil = { unidad: 'lb', ...p }
-  guardar()
+  if (hayNube) abrir(correo, await pedir('crear_cuenta', { correo, clave, ...p }))
+  else { D.perfil = { unidad: 'lb', ...p }; guardar() }
   await sincronizar()
+}
+export async function entrar({ correo, clave }) { abrir(correo, await pedir('entrar', { correo, clave })); await sincronizar() }
+/** El codigo de 6 numeros se lo da su coach desde el POS. */
+export async function cambiarClave({ correo, numeros, clave }) { abrir(correo, await pedir('cambiar_clave', { correo, numeros, clave })); await sincronizar() }
+export function salir() {
+  if (hayNube && D.sesion) mia('salir').catch(() => {})
+  D = { ...VACIO }
+  guardar()
 }
 function limpio(nombre) {
   nombre = String(nombre).trim().replace(/\s+/g, ' ').slice(0, 40)
   if (!nombre) throw Error('Escribe tu nombre.')
   return nombre
 }
-export async function entrar({ correo, clave }) {
-  abrir(await pedir('/auth/v1/token?grant_type=password', { metodo: 'POST', cuerpo: { email: correo.trim(), password: clave } }))
-  if (D.pendientes.length) await sincronizar()
-  await traer()
-}
-export const olvide = (correo) => pedir(`/auth/v1/recover?redirect_to=${encodeURIComponent(location.href.split(/[?#]/)[0])}`, { metodo: 'POST', cuerpo: { email: correo.trim() } })
-/** La liga del correo para cambiar la contrasena regresa con la sesion despues del #. */
-export function deCorreo() {
-  const p = new URLSearchParams(location.hash.slice(1))
-  if (!hayNube || p.get('type') !== 'recovery' || !p.get('access_token')) return false
-  history.replaceState(null, '', location.pathname)
-  const llaveNueva = p.get('access_token')
-  D = { ...VACIO, sesion: { llave: llaveNueva, renueva: p.get('refresh_token'), vence: Date.now() + 3e6, id: JSON.parse(atob(llaveNueva.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub } }
-  guardar()
-  return true
-}
-export async function cambiarClave(clave) {
-  await pedir('/auth/v1/user', { metodo: 'PUT', cuerpo: { password: clave }, llave: await llave() })
-  await traer()
-}
-export function salir() { D = { ...VACIO }; guardar() }
-
 // ----------------------------------------------------------------- datos
-async function traer() {
-  const [[perfil], marcas] = await Promise.all([tabla('atletas?select=*'), tabla('marcas?select=id,movimiento,valor,fecha&order=fecha')])
-  if (D.pendientes.length) return                      // algo cambio mientras tanto: gana lo del celular
-  D.perfil = perfil || null
-  D.marcas = marcas.map((m) => ({ ...m, valor: +m.valor }))
-  guardar()
-}
 let subiendo
 /** Sube lo que se guardo sin internet, en orden, y baja lo nuevo. Regresa si cambio algo. */
 export async function sincronizar() {
-  if (!hayNube || !D.sesion || subiendo) return false
+  if (!hayNube || !D.sesion || D.sesion.vencida || subiendo) return false
   subiendo = true
-  const antes = JSON.stringify([D.perfil, D.marcas])
+  const ver = () => JSON.stringify([D.perfil, D.marcas, D.sesion?.vencida]), antes = ver()
   try {
     while (D.pendientes.length) {
       const [p] = D.pendientes
       try {
-        if (p.que === 'perfil') await tabla(`atletas?id=eq.${D.sesion.id}`, { metodo: 'PATCH', cuerpo: p.d })
-        else if (p.que === 'marca') await tabla('marcas', { metodo: 'POST', cuerpo: p.d, prefiere: 'resolution=merge-duplicates' })
-        else await tabla(`marcas?id=eq.${p.id}`, { metodo: 'DELETE' })
+        if (p.que === 'perfil') await mia('guardar_perfil', { cambios: p.d })
+        else if (p.que === 'marca') await mia('guardar_marca', { marca: p.d })
+        else await mia('quitar_marca', { marca: p.id })
       } catch (e) {
-        if (e instanceof SinRed || e.estado === 401) throw e
+        if (e instanceof SinRed || e.clase === 'sesion') throw e
         console.warn('No se acepto', p, e)             // algo invalido no debe atorar lo demas
       }
       D.pendientes.shift()
       guardar()
     }
-    await traer()
+    poner(await mia('traer'))
   } catch (e) {
-    if (e.estado === 400 || e.estado === 401) { D.sesion.vencida = true; guardar() }
+    if (e.clase === 'sesion' && D.sesion) { D.sesion.vencida = true; guardar() }
   } finally { subiendo = false }
-  return JSON.stringify([D.perfil, D.marcas]) !== antes
+  return ver() !== antes
 }
 function pendiente(p) { if (hayNube) D.pendientes.push(p); guardar(); sincronizar() }
 
